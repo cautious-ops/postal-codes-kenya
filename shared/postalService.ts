@@ -1,6 +1,7 @@
 import { RAW_POSTAL_RECORDS } from './postalData.ts';
 
 export interface CountyMeta {
+  number: number;
   code: string;
   slug: string;
   name: string;
@@ -12,6 +13,7 @@ export interface PostalEntry {
   location: string;
   code: string;
   slug: string;
+  countyNumber: number;
   countyCode: string;
   countySlug: string;
   countyName: string;
@@ -41,7 +43,7 @@ export interface PostalQueryResult {
   results: PostalEntry[];
 }
 
-export const KENYA_COUNTIES: readonly CountyMeta[] = [
+const RAW_KENYA_COUNTIES: ReadonlyArray<Omit<CountyMeta, 'number'>> = [
   { code: '001', slug: 'mombasa', name: 'Mombasa', headquarters: 'Mombasa', aliases: 'Mombasa, Nyali, Bamburi, Changamwe, Likoni, Makupa' },
   { code: '002', slug: 'kwale', name: 'Kwale', headquarters: 'Kwale', aliases: 'Kwale, Ukunda, Diani, Matuga, Lunga Lunga' },
   { code: '003', slug: 'kilifi', name: 'Kilifi', headquarters: 'Kilifi', aliases: 'Kilifi, Malindi, Watamu, Mtwapa, Kaloleni, Mariakani' },
@@ -90,6 +92,11 @@ export const KENYA_COUNTIES: readonly CountyMeta[] = [
   { code: '046', slug: 'nyamira', name: 'Nyamira', headquarters: 'Nyamira', aliases: 'Nyamira, Nyansiongo, Kebirigo, Keroka' },
   { code: '047', slug: 'nairobi', name: 'Nairobi', headquarters: 'Nairobi', aliases: 'Nairobi, Nairobi GPO, Westlands, Karen, Eastleigh, Embakasi, Kasarani, Langata, Buru Buru' },
 ];
+
+export const KENYA_COUNTIES: readonly CountyMeta[] = RAW_KENYA_COUNTIES.map((county) => ({
+  number: Number.parseInt(county.code, 10),
+  ...county,
+}));
 
 const COUNTY_BY_SLUG = new Map<string, CountyMeta>(
   KENYA_COUNTIES.map((county) => [county.slug, county])
@@ -275,6 +282,7 @@ export const POSTAL_ENTRIES: readonly PostalEntry[] = RAW_POSTAL_RECORDS.map((re
     location: record.location,
     code: paddedCode,
     slug: `${paddedCode}-${slugifyLocation(record.location)}`,
+    countyNumber: countyMeta.number,
     countyCode: countyMeta.code,
     countySlug: countyMeta.slug,
     countyName: countyMeta.name,
@@ -288,7 +296,9 @@ const ENTRY_BY_SLUG = new Map<string, PostalEntry>(
 
 export function resolveCountyFilter(rawCounty: string): CountyMeta | undefined {
   const cleaned = normalizeSearchText(rawCounty)
-    .replace(/\s+county$/i, '')
+    .replace(/\bcounty\b/g, ' ')
+    .replace(/\bcode\b/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
   if (!cleaned || cleaned === 'all') return undefined;
 
@@ -298,13 +308,78 @@ export function resolveCountyFilter(rawCounty: string): CountyMeta | undefined {
     if (byCode) return byCode;
   }
 
+  const numberedPrefix = cleaned.match(/^0*(\d{1,2})\s+(.+)$/);
+  if (numberedPrefix) {
+    const padded = numberedPrefix[1].padStart(3, '0');
+    const byCode = COUNTY_BY_CODE.get(padded);
+    if (byCode) return byCode;
+  }
+
   const slugAttempt = slugifyLocation(cleaned);
   const bySlug = COUNTY_BY_SLUG.get(slugAttempt);
   if (bySlug) return bySlug;
 
   return KENYA_COUNTIES.find(
-    (c) => normalizeSearchText(c.name) === cleaned || normalizeSearchText(c.name).replace(/'/g, '') === cleaned.replace(/'/g, '')
+    (c) =>
+      normalizeSearchText(c.name) === cleaned ||
+      normalizeSearchText(c.name).replace(/'/g, '') === cleaned.replace(/'/g, '')
   );
+}
+
+export function detectCountyFromSearchQuery(rawQuery: string): CountyMeta | undefined {
+  const cleaned = normalizeSearchText(rawQuery);
+  if (!cleaned) return undefined;
+
+  // Explicit county patterns: "county 001", "county 47", "001 mombasa", "047 nairobi"
+  const explicitMatch = cleaned.match(/^(?:county(?:\s+code|\s+no\.?|\s+number)?\s+)0*(\d{1,2})$/i);
+  if (explicitMatch) {
+    return COUNTY_BY_CODE.get(explicitMatch[1].padStart(3, '0'));
+  }
+
+  // Bare 1-3 digit number between 1 and 47 (e.g. "001", "047", "47", "1", "32")
+  if (/^\d{1,3}$/.test(cleaned)) {
+    const num = Number.parseInt(cleaned, 10);
+    if (num >= 1 && num <= 47) {
+      return COUNTY_BY_CODE.get(String(num).padStart(3, '0'));
+    }
+    return undefined;
+  }
+
+  // Number + name e.g. "001 mombasa", "047 nairobi", "mombasa 001", "nairobi 047"
+  const codeFirst = cleaned.match(/^0*(\d{1,2})\s+([a-z' -]+)$/);
+  if (codeFirst) {
+    const candidate = COUNTY_BY_CODE.get(codeFirst[1].padStart(3, '0'));
+    if (
+      candidate &&
+      (normalizeSearchText(candidate.name).includes(codeFirst[2].trim()) ||
+        normalizeSearchText(candidate.aliases).includes(codeFirst[2].trim()))
+    ) {
+      return candidate;
+    }
+  }
+
+  const codeLast = cleaned.match(/^([a-z' -]+?)\s+0*(\d{1,2})$/);
+  if (codeLast) {
+    const candidate = COUNTY_BY_CODE.get(codeLast[2].padStart(3, '0'));
+    if (
+      candidate &&
+      (normalizeSearchText(candidate.name).includes(codeLast[1].trim()) ||
+        normalizeSearchText(candidate.aliases).includes(codeLast[1].trim()))
+    ) {
+      return candidate;
+    }
+  }
+
+  const stripped = cleaned.replace(/\s+county$/i, '').trim();
+  if (stripped.length >= 3) {
+    return KENYA_COUNTIES.find(
+      (c) =>
+        normalizeSearchText(c.name) === stripped ||
+        normalizeSearchText(c.name).replace(/'/g, '') === stripped.replace(/'/g, '')
+    );
+  }
+
+  return undefined;
 }
 
 export function findEntryBySlugOrCode(rawSlug: string): PostalEntry | undefined {
@@ -395,6 +470,12 @@ export function queryPostalCodes(options: PostalQueryOptions = {}): PostalQueryR
 
   if (normalizedQ) {
     const cleanQ = normalizedQ.replace(/\s+county$/i, '').trim();
+    const detectedCounty = detectCountyFromSearchQuery(normalizedQ);
+    const isExplicitCountyNumber =
+      detectedCounty !== undefined &&
+      (!/^\d+$/.test(normalizedQ) ||
+        !/^0*(?:[125689]|10|11)$/.test(normalizedQ));
+
     const scored: Array<{ entry: PostalEntry; score: number }> = [];
     for (const entry of filtered) {
       const locNorm = normalizeSearchText(entry.location);
@@ -402,22 +483,33 @@ export function queryPostalCodes(options: PostalQueryOptions = {}): PostalQueryR
       const countyNorm = normalizeSearchText(entry.countyName);
       const countyMeta = COUNTY_BY_SLUG.get(entry.countySlug);
       const aliasNorm = countyMeta ? normalizeSearchText(countyMeta.aliases) : '';
+      const matchesDetectedCounty =
+        detectedCounty !== undefined && entry.countySlug === detectedCounty.slug;
 
       if (codeNorm === normalizedQ || locNorm === normalizedQ) {
         scored.push({ entry, score: 0 });
+      } else if (matchesDetectedCounty && isExplicitCountyNumber) {
+        scored.push({ entry, score: 1 });
       } else if (locNorm.startsWith(normalizedQ) || codeNorm.startsWith(normalizedQ)) {
         scored.push({ entry, score: 1 });
-      } else if (locNorm.includes(normalizedQ) || codeNorm.includes(normalizedQ)) {
+      } else if (matchesDetectedCounty) {
         scored.push({ entry, score: 2 });
+      } else if (locNorm.includes(normalizedQ) || codeNorm.includes(normalizedQ)) {
+        scored.push({ entry, score: 3 });
       } else if (
         countyNorm === cleanQ ||
         countyNorm.includes(cleanQ) ||
         aliasNorm.includes(cleanQ)
       ) {
-        scored.push({ entry, score: 3 });
+        scored.push({ entry, score: 4 });
       }
     }
-    scored.sort((a, b) => a.score - b.score || a.entry.location.localeCompare(b.entry.location));
+    scored.sort(
+      (a, b) =>
+        a.score - b.score ||
+        a.entry.code.localeCompare(b.entry.code) ||
+        a.entry.location.localeCompare(b.entry.location)
+    );
     filtered = scored.map((item) => item.entry);
   }
 
@@ -444,10 +536,10 @@ export function entriesToCsv(entries: readonly PostalEntry[]): string {
   const escapeCsv = (val: string) =>
     /[",\n]/.test(val) ? `"${val.replace(/"/g, '""')}"` : val;
 
-  const header = 'Location,Postal Code,County';
+  const header = 'Location,Postal Code,County Number,County';
   const rows = entries.map(
     (entry) =>
-      `${escapeCsv(entry.location)},${escapeCsv(entry.code)},${escapeCsv(`${entry.countyName} County`)}`
+      `${escapeCsv(entry.location)},${escapeCsv(entry.code)},${escapeCsv(String(entry.countyNumber))},${escapeCsv(`${entry.countyName} County`)}`
   );
   return [header, ...rows].join('\n');
 }

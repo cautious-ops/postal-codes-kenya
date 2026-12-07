@@ -16,6 +16,7 @@ import {
 import {
   KENYA_COUNTIES,
   POSTAL_ENTRIES,
+  detectCountyFromSearchQuery,
   entriesToCsv,
   findEntryBySlugOrCode,
   getCountiesSummary,
@@ -32,19 +33,22 @@ interface LookupWorkspaceProps {
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
   activeSlug: string | null;
+  activeCountySlug?: string | null;
+  initialQuery?: string;
   selectedCounty: string;
   onSelectCounty: (county: string) => void;
+  onOpenCountyPage: (countySlug: string) => void;
   onSelectSlug: (slug: string | null) => void;
   onSelectForApi?: (entry: PostalEntry) => void;
 }
 
-const QUICK_SEARCH_TERMS = ['Nairobi GPO', '00100', 'Nakuru', 'Eldoret GPO', 'Nyali', 'Westlands'];
+const QUICK_SEARCH_TERMS = ['Nairobi GPO', '00100', 'County 1', '47', 'Nakuru', 'Nyali'];
 const TOP_COUNTY_SLUGS = [
   'nairobi',
+  'mombasa',
   'kiambu',
   'nakuru',
   'kisumu',
-  'mombasa',
   'uasin-gishu',
   'machakos',
   'kajiado',
@@ -58,12 +62,15 @@ export function LookupWorkspace({
   theme,
   onThemeChange,
   activeSlug,
+  activeCountySlug,
+  initialQuery = '',
   selectedCounty,
   onSelectCounty,
+  onOpenCountyPage,
   onSelectSlug,
   onSelectForApi,
 }: LookupWorkspaceProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
@@ -75,10 +82,6 @@ export function LookupWorkspace({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const countySummaries = useMemo(() => getCountiesSummary(), []);
-  const alphabeticalCounties = useMemo(
-    () => [...countySummaries].sort((a, b) => a.name.localeCompare(b.name)),
-    [countySummaries]
-  );
   const quickCounties = useMemo(
     () =>
       TOP_COUNTY_SLUGS.map((slug) => countySummaries.find((c) => c.slug === slug)).filter(
@@ -90,6 +93,11 @@ export function LookupWorkspace({
   const activeEntry = useMemo(
     () => (activeSlug ? findEntryBySlugOrCode(activeSlug) ?? null : null),
     [activeSlug]
+  );
+
+  const activeCountySummary = useMemo(
+    () => (activeCountySlug ? countySummaries.find((c) => c.slug === activeCountySlug) ?? null : null),
+    [activeCountySlug, countySummaries]
   );
 
   const relatedEntries = useMemo(
@@ -109,6 +117,14 @@ export function LookupWorkspace({
   const visibleEntries = useMemo(() => {
     return searchResult.results.slice(0, displayLimit);
   }, [searchResult.results, displayLimit]);
+
+  const matchedCountySuggestion = useMemo(() => {
+    const trimmed = query.trim();
+    if (!trimmed) return null;
+    const countyMeta = detectCountyFromSearchQuery(trimmed);
+    if (!countyMeta) return null;
+    return countySummaries.find((c) => c.slug === countyMeta.slug) ?? null;
+  }, [query, countySummaries]);
 
   const suggestions = useMemo(() => {
     const trimmed = query.trim();
@@ -139,7 +155,7 @@ export function LookupWorkspace({
   async function handleCopyAll() {
     if (searchResult.results.length === 0) return;
     const text = searchResult.results
-      .map((entry) => `${entry.location} : ${entry.code}`)
+      .map((entry) => `${entry.location} : ${entry.code} (County ${entry.countyNumber} · ${entry.countyName})`)
       .join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -172,6 +188,14 @@ export function LookupWorkspace({
     onSelectSlug(entry.slug);
   }
 
+  function handleCountySuggestionPick(countySlug: string) {
+    setQuery('');
+    setShowSuggestions(false);
+    setActiveSuggestionIdx(-1);
+    setDisplayLimit(60);
+    onOpenCountyPage(countySlug);
+  }
+
   function handleInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (!showSuggestions || suggestions.length === 0) {
       if (e.key === 'Escape') {
@@ -201,9 +225,12 @@ export function LookupWorkspace({
     setDisplayLimit(36);
     setShowSuggestions(false);
     setActiveSuggestionIdx(-1);
-    if (activeSlug) onSelectSlug(null);
+    if (activeSlug || activeCountySlug) onSelectSlug(null);
     inputRef.current?.focus();
   }
+
+  const activeFilterCountyMeta =
+    selectedCounty !== 'all' ? KENYA_COUNTIES.find((c) => c.slug === selectedCounty) : undefined;
 
   const searchBarCard = (
     <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
@@ -233,10 +260,10 @@ export function LookupWorkspace({
               if (query.trim().length > 0) setShowSuggestions(true);
             }}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search town, county, or code (e.g. 00100)"
-            aria-label="Search Kenyan location or postal code"
+            placeholder="Search town, postal code, or county # (1–47)"
+            aria-label="Search Kenyan town, postal code, or county number 1 to 47"
             aria-autocomplete="list"
-            aria-expanded={showSuggestions && suggestions.length > 0}
+            aria-expanded={showSuggestions && (suggestions.length > 0 || matchedCountySuggestion !== null)}
             className="w-full h-12 pl-11 pr-10 bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700/80 rounded-xl text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-[#090D16] focus:border-[#F38020] focus:outline-none focus:ring-2 focus:ring-[#F38020]/25 transition-colors"
           />
 
@@ -251,11 +278,32 @@ export function LookupWorkspace({
             </button>
           )}
 
-          {showSuggestions && suggestions.length > 0 && (
+          {showSuggestions && (suggestions.length > 0 || matchedCountySuggestion !== null) && (
             <ul
               role="listbox"
-              className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800"
+              className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto"
             >
+              {matchedCountySuggestion && (
+                <li role="option" aria-selected={false}>
+                  <button
+                    type="button"
+                    onClick={() => handleCountySuggestionPick(matchedCountySuggestion.slug)}
+                    className="w-full min-h-[44px] px-4 py-2.5 flex items-center justify-between gap-4 text-left bg-orange-50/70 dark:bg-orange-500/10 hover:bg-orange-100/80 dark:hover:bg-orange-500/20 transition-colors cursor-pointer"
+                  >
+                    <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">
+                      County {matchedCountySuggestion.number} · {matchedCountySuggestion.name} County
+                      <span className="text-slate-500 dark:text-slate-400 font-normal">
+                        {' '}
+                        · {matchedCountySuggestion.count} offices
+                      </span>
+                    </span>
+                    <span className="font-mono font-semibold text-xs text-[#EA580C] dark:text-[#FB923C] shrink-0">
+                      Open County
+                    </span>
+                  </button>
+                </li>
+              )}
+
               {suggestions.map((item, idx) => {
                 const isActive = idx === activeSuggestionIdx;
                 return (
@@ -272,7 +320,7 @@ export function LookupWorkspace({
                       <span className="font-medium text-sm text-slate-900 dark:text-slate-100 truncate">
                         {item.location}{' '}
                         <span className="text-slate-500 dark:text-slate-400 font-normal">
-                          · {item.countyName} County
+                          · County {item.countyNumber} · {item.countyName}
                         </span>
                       </span>
                       <span className="font-mono font-semibold text-sm text-[#EA580C] dark:text-[#FB923C] shrink-0">
@@ -291,7 +339,7 @@ export function LookupWorkspace({
             type="submit"
             className="flex-1 sm:flex-initial h-12 px-5 bg-[#F38020] hover:bg-[#D96B0F] text-white font-semibold text-sm rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F38020]"
           >
-            Search Codes
+            Check Code
           </button>
           {(query || selectedCounty !== 'all') && (
             <button
@@ -306,7 +354,7 @@ export function LookupWorkspace({
       </form>
 
       <div className="mt-2.5 flex flex-nowrap overflow-x-auto sm:flex-wrap items-center gap-2 text-xs no-scrollbar pb-0.5">
-        <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">Quick try:</span>
+        <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">Quick check:</span>
         {QUICK_SEARCH_TERMS.map((term) => (
           <button
             key={term}
@@ -331,7 +379,7 @@ export function LookupWorkspace({
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5 sm:mb-4">
           <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-            Kenya Posta Directory · <span className="tabular-nums">{POSTAL_ENTRIES.length}</span> Offices · Free API
+            Quick Kenya Postal Code Checkup Tool · <span className="tabular-nums">{POSTAL_ENTRIES.length}</span> Offices · Counties 1–47
           </p>
 
           <div
@@ -383,9 +431,16 @@ export function LookupWorkspace({
                   <ArrowLeft className="w-4 h-4" />
                   All {POSTAL_ENTRIES.length} Kenya Postal Codes
                 </button>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {activeEntry.countyName} County · County Code {activeEntry.countyCode}
-                </span>
+                <a
+                  href={`/county/${activeEntry.countySlug}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenCountyPage(activeEntry.countySlug);
+                  }}
+                  className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline"
+                >
+                  County {activeEntry.countyNumber} · {activeEntry.countyName} County
+                </a>
               </div>
 
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -394,7 +449,7 @@ export function LookupWorkspace({
                     {activeEntry.location} Postal Code
                   </h1>
                   <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl">
-                    The official Kenyan postal code for <strong className="text-slate-900 dark:text-white">{activeEntry.location}</strong> in {activeEntry.countyName} County is{' '}
+                    The official Kenyan postal code for <strong className="text-slate-900 dark:text-white">{activeEntry.location}</strong> in {activeEntry.countyName} County (County {activeEntry.countyNumber}) is{' '}
                     <strong className="font-mono text-[#EA580C] dark:text-[#FB923C]">{activeEntry.code}</strong>. Use this 5-digit code for courier deliveries, shipping forms, and mail addressing in Kenya.
                   </p>
                 </div>
@@ -447,7 +502,7 @@ export function LookupWorkspace({
               {relatedEntries.length > 0 && (
                 <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
                   <span className="text-slate-500 dark:text-slate-400 font-medium">
-                    Other offices in {activeEntry.countyName} County:
+                    Other offices in {activeEntry.countyName} County (County {activeEntry.countyNumber}):
                   </span>
                   {relatedEntries.map((rel) => (
                     <a
@@ -471,6 +526,62 @@ export function LookupWorkspace({
               {searchBarCard}
             </div>
           </>
+        ) : activeCountySummary ? (
+          <>
+            <div
+              id="county-detail"
+              className="scroll-mt-4 md:scroll-mt-20 mb-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+                <button
+                  type="button"
+                  onClick={() => onOpenCountyPage('all')}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  All 47 Counties (1–47)
+                </button>
+                <span className="font-mono text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                  County {activeCountySummary.number} · HQ {activeCountySummary.headquarters}
+                </span>
+              </div>
+
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="min-w-0">
+                  <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 mb-2">
+                    County {activeCountySummary.number}: {activeCountySummary.name} County Postal Codes
+                  </h1>
+                  <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl">
+                    Browse all <strong className="text-slate-900 dark:text-white">{activeCountySummary.count}</strong> post offices in{' '}
+                    <strong className="text-slate-900 dark:text-white">{activeCountySummary.name} County</strong> (County{' '}
+                    <strong className="font-mono text-[#EA580C] dark:text-[#FB923C]">{activeCountySummary.number}</strong>) spanning{' '}
+                    <span className="font-mono font-semibold">
+                      {activeCountySummary.minCode === activeCountySummary.maxCode
+                        ? activeCountySummary.minCode
+                        : `${activeCountySummary.minCode}–${activeCountySummary.maxCode}`}
+                    </span>.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 shrink-0">
+                  <div className="px-4 py-3 bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 rounded-xl text-center">
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">County No.</span>
+                    <span className="font-mono text-2xl font-extrabold text-[#EA580C] dark:text-[#FB923C]">
+                      {activeCountySummary.number}
+                    </span>
+                  </div>
+                  <div className="px-4 py-3 bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 rounded-xl text-center">
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">Offices</span>
+                    <span className="font-mono text-2xl font-extrabold text-slate-900 dark:text-slate-50">
+                      {activeCountySummary.count}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mb-4 sm:mb-5">{searchBarCard}</div>
+          </>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch mb-4 sm:mb-5">
             <div className="lg:col-span-8 flex flex-col justify-between gap-4">
@@ -483,10 +594,10 @@ export function LookupWorkspace({
                 />
                 <div className="min-w-0">
                   <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 text-balance leading-[1.12] mb-1.5 sm:mb-2">
-                    Find any Kenyan postal code in milliseconds.
+                    Quick Kenya Postal Code Checkup Tool
                   </h1>
                   <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-                    Search by town, county, or 5-digit code. Filter all 47 Kenyan counties, copy codes, or call the free JSON/CSV API.
+                    Instant checkup for all 647 post offices across Kenya’s 47 counties (1 Mombasa to 47 Nairobi)—no scrolling long lists. Copy codes, format letters, or check county numbers fast.
                   </p>
                 </div>
               </div>
@@ -514,13 +625,13 @@ export function LookupWorkspace({
                 <div className="border-l border-slate-200 dark:border-slate-800 pl-3">
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Counties</p>
                   <p className="mt-0.5 font-mono text-base font-bold text-slate-900 dark:text-slate-50 tabular-nums">
-                    {KENYA_COUNTIES.length}
+                    1–{KENYA_COUNTIES.length}
                   </p>
                 </div>
                 <div className="border-l border-slate-200 dark:border-slate-800 pl-3">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Formats</p>
-                  <p className="mt-0.5 font-mono text-sm font-bold text-[#EA580C] dark:text-[#FB923C] leading-6">
-                    JSON/CSV
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Code Range</p>
+                  <p className="mt-0.5 font-mono text-xs xl:text-sm font-bold text-[#EA580C] dark:text-[#FB923C] leading-6 whitespace-nowrap">
+                    00100–90408
                   </p>
                 </div>
               </div>
@@ -530,20 +641,20 @@ export function LookupWorkspace({
 
         <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs transition-colors">
           <div id="counties-filter" className="scroll-mt-4 md:scroll-mt-20 flex flex-col lg:flex-row lg:items-center gap-3">
-            <div className="shrink-0 sm:w-64">
+            <div className="shrink-0 sm:w-72">
               <select
                 value={selectedCounty}
                 onChange={(e) => {
                   onSelectCounty(e.target.value);
                   setDisplayLimit(60);
                 }}
-                aria-label="Filter by Kenyan county"
+                aria-label="Filter by Kenyan county number 1 to 47"
                 className="w-full h-11 px-3 bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 rounded-xl text-base text-slate-900 dark:text-slate-100 focus:border-[#F38020] focus:outline-none focus:ring-2 focus:ring-[#F38020]/20"
               >
-                <option value="all">All 47 Counties ({POSTAL_ENTRIES.length})</option>
-                {alphabeticalCounties.map((county) => (
+                <option value="all">Counties 1–47 · All Counties ({POSTAL_ENTRIES.length})</option>
+                {countySummaries.map((county) => (
                   <option key={county.slug} value={county.slug}>
-                    {county.name} County ({county.count})
+                    {county.number}. {county.name} County ({county.count})
                   </option>
                 ))}
               </select>
@@ -588,6 +699,7 @@ export function LookupWorkspace({
                         : 'bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-slate-800'
                     }`}
                   >
+                    <span className="font-mono opacity-80 mr-1">{county.number}</span>
                     {county.name} ({county.count})
                   </button>
                 );
@@ -600,10 +712,10 @@ export function LookupWorkspace({
               Showing <span className="font-semibold text-slate-900 dark:text-slate-100">{visibleEntries.length}</span> of{' '}
               <span className="font-semibold text-slate-900 dark:text-slate-100">{searchResult.total}</span> matching{' '}
               {searchResult.total === 1 ? 'office' : 'offices'}
-              {selectedCounty !== 'all' && (
+              {activeFilterCountyMeta && (
                 <span>
                   {' '}
-                  · {KENYA_COUNTIES.find((c) => c.slug === selectedCounty)?.name} County
+                  · County {activeFilterCountyMeta.number} · {activeFilterCountyMeta.name} County
                 </span>
               )}
             </div>
@@ -659,7 +771,7 @@ export function LookupWorkspace({
                 className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Download CSV
+                Download List
               </button>
             </div>
           </div>
@@ -667,10 +779,10 @@ export function LookupWorkspace({
           {searchResult.total === 0 ? (
             <div className="mt-6 py-12 px-4 text-center border border-dashed border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-[#0B0F17]">
               <p className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
-                No postal offices match "{query}"
+                No postal offices match &ldquo;{query}&rdquo;
               </p>
               <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                Try searching by office name (e.g. Nakuru, Eldoret GPO, Nyali, Coast) or a 5-digit code (e.g. 00100).
+                Try an office name (e.g. Nakuru, Nyali), a 5-digit code (00100), or a county number from 1 to 47.
               </p>
               <button
                 type="button"
@@ -704,7 +816,16 @@ export function LookupWorkspace({
                             {entry.location}
                           </a>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                            {entry.countyName} County
+                            <a
+                              href={`/county/${entry.countySlug}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onOpenCountyPage(entry.countySlug);
+                              }}
+                              className="hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:underline transition-colors"
+                            >
+                              County {entry.countyNumber} · {entry.countyName}
+                            </a>
                           </p>
                         </div>
                         <button
@@ -762,75 +883,84 @@ export function LookupWorkspace({
           ) : (
             <>
               <div className="mt-5 overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
-              <table className="w-full min-w-[520px] text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-[#0B0F17] border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                    <th className="py-2.5 px-4">Location / Post Office</th>
-                    <th className="py-2.5 px-4">County</th>
-                    <th className="py-2.5 px-4 text-right whitespace-nowrap">Postal Code</th>
-                    <th className="py-2.5 px-4 text-right whitespace-nowrap">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                  {visibleEntries.map((entry) => {
-                    const key = `${entry.location}:${entry.code}`;
-                    const isCopied = copiedCode === key;
-                    return (
-                      <tr
-                        key={key}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                      >
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">
-                          <a
-                            href={`/postal-code/${entry.slug}`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              onSelectSlug(entry.slug);
-                            }}
-                            className="hover:text-[#EA580C] dark:hover:text-[#FB923C] transition-colors"
-                          >
-                            {entry.location}
-                          </a>
-                        </td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                          {entry.countyName} County
-                        </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-[#EA580C] dark:text-[#FB923C] whitespace-nowrap">
-                          <a
-                            href={`/postal-code/${entry.slug}`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              onSelectSlug(entry.slug);
-                            }}
-                            className="hover:text-[#C2410C] dark:hover:text-[#FDBA74] hover:underline transition-colors"
-                            title={`View details for ${entry.location} (${entry.code})`}
-                          >
-                            {entry.code}
-                          </a>
-                        </td>
-                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => handleCopySingle(entry)}
-                            className={`inline-flex items-center justify-center gap-1 min-h-[36px] sm:min-h-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
-                              isCopied
-                                ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                                : 'bg-white dark:bg-[#111827] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            {isCopied ? 'Copied' : 'Copy'}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {visibleEntries.length > 6 && (
-              <AdSlot placement="directory-in-feed" variant="compact" className="!px-0 !py-0 mt-5" />
-            )}
-          </>
+                <table className="w-full min-w-[520px] text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-[#0B0F17] border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                      <th className="py-2.5 px-4">Location / Post Office</th>
+                      <th className="py-2.5 px-4">County (1–47)</th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Postal Code</th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                    {visibleEntries.map((entry) => {
+                      const key = `${entry.location}:${entry.code}`;
+                      const isCopied = copiedCode === key;
+                      return (
+                        <tr
+                          key={key}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                        >
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">
+                            <a
+                              href={`/postal-code/${entry.slug}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onSelectSlug(entry.slug);
+                              }}
+                              className="hover:text-[#EA580C] dark:hover:text-[#FB923C] transition-colors"
+                            >
+                              {entry.location}
+                            </a>
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                            <a
+                              href={`/county/${entry.countySlug}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onOpenCountyPage(entry.countySlug);
+                              }}
+                              className="hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:underline transition-colors"
+                            >
+                              County <span className="font-mono">{entry.countyNumber}</span> · {entry.countyName}
+                            </a>
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-[#EA580C] dark:text-[#FB923C] whitespace-nowrap">
+                            <a
+                              href={`/postal-code/${entry.slug}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onSelectSlug(entry.slug);
+                              }}
+                              className="hover:text-[#C2410C] dark:hover:text-[#FDBA74] hover:underline transition-colors"
+                              title={`View details for ${entry.location} (${entry.code})`}
+                            >
+                              {entry.code}
+                            </a>
+                          </td>
+                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => handleCopySingle(entry)}
+                              className={`inline-flex items-center justify-center gap-1 min-h-[36px] sm:min-h-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+                                isCopied
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-white dark:bg-[#111827] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              {isCopied ? 'Copied' : 'Copy'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {visibleEntries.length > 6 && (
+                <AdSlot placement="directory-in-feed" variant="compact" className="!px-0 !py-0 mt-5" />
+              )}
+            </>
           )}
 
           {searchResult.total > visibleEntries.length && (

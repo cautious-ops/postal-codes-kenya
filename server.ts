@@ -10,6 +10,8 @@ import {
   resolveCountyFilter,
 } from './shared/postalService.ts';
 import {
+  buildCountySeoHtmlPage,
+  buildHomeSeoHtmlPage,
   buildLegalHtmlPage,
   buildRobotsTxt,
   buildSeoHtmlPage,
@@ -220,6 +222,28 @@ async function createServer() {
       location: matches[0].location,
       matches,
     });
+  });
+
+  app.get('/', (req, res, next) => {
+    const ua = req.headers['user-agent'] ?? '';
+    if (BOT_USER_AGENT_RE.test(ua) || req.query.ssr === '1') {
+      const { status, html } = buildHomeSeoHtmlPage(getRequestBaseUrl(req));
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.status(status).send(html);
+      return;
+    }
+    next();
+  });
+
+  app.get('/county/:slug', (req, res, next) => {
+    const ua = req.headers['user-agent'] ?? '';
+    if (BOT_USER_AGENT_RE.test(ua) || req.query.ssr === '1') {
+      const { status, html } = buildCountySeoHtmlPage(req.params.slug ?? '', getRequestBaseUrl(req));
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.status(status).send(html);
+      return;
+    }
+    next();
   });
 
   app.get('/postal-code/:slug', (req, res, next) => {

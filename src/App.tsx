@@ -8,13 +8,19 @@ import { MigrationGuide } from './components/MigrationGuide.tsx';
 import { MobileBottomNav } from './components/MobileBottomNav.tsx';
 import { AdSlot } from './components/AdSlot.tsx';
 import { LegalPages, type LegalPageMode } from './components/LegalPages.tsx';
-import { findEntryBySlugOrCode, type PostalEntry } from '../shared/postalService.ts';
+import {
+  findEntryBySlugOrCode,
+  getCountiesSummary,
+  resolveCountyFilter,
+  type PostalEntry,
+} from '../shared/postalService.ts';
 
 type ThemeMode = 'light' | 'dark';
 
 type AppRoute =
   | { kind: 'home' }
   | { kind: 'postal'; slug: string }
+  | { kind: 'county'; countySlug: string }
   | { kind: 'legal'; page: LegalPageMode };
 
 function getInitialTheme(): ThemeMode {
@@ -33,6 +39,13 @@ function getRouteFromPathname(): AppRoute {
   if (path === '/terms' || path === '/terms-of-use') {
     return { kind: 'legal', page: 'terms' };
   }
+  const countyMatch = path.match(/^\/county\/([^/]+)$/);
+  if (countyMatch) {
+    const resolved = resolveCountyFilter(decodeURIComponent(countyMatch[1]));
+    if (resolved) {
+      return { kind: 'county', countySlug: resolved.slug };
+    }
+  }
   const match = path.match(/^\/postal-code\/([^/]+)$/);
   if (match) {
     return { kind: 'postal', slug: decodeURIComponent(match[1]) };
@@ -40,13 +53,24 @@ function getRouteFromPathname(): AppRoute {
   return { kind: 'home' };
 }
 
+function getInitialQueryParam(): string {
+  if (typeof window === 'undefined') return '';
+  const q = new URLSearchParams(window.location.search).get('q');
+  return q ? q.slice(0, 100) : '';
+}
+
 export default function App() {
   const [apiSelectedCode, setApiSelectedCode] = useState<string | null>(null);
-  const [selectedCounty, setSelectedCounty] = useState<string>('all');
-  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [route, setRoute] = useState<AppRoute>(getRouteFromPathname);
+  const [selectedCounty, setSelectedCounty] = useState<string>(() => {
+    const initial = getRouteFromPathname();
+    return initial.kind === 'county' ? initial.countySlug : 'all';
+  });
+  const [initialSearchQuery] = useState<string>(getInitialQueryParam);
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
 
   const activeSlug = route.kind === 'postal' ? route.slug : null;
+  const activeCountySlug = route.kind === 'county' ? route.countySlug : null;
   const activeEntry = activeSlug ? findEntryBySlugOrCode(activeSlug) ?? null : null;
 
   useEffect(() => {
@@ -65,7 +89,13 @@ export default function App() {
 
   useEffect(() => {
     function handlePopState() {
-      setRoute(getRouteFromPathname());
+      const next = getRouteFromPathname();
+      setRoute(next);
+      if (next.kind === 'county') {
+        setSelectedCounty(next.countySlug);
+      } else if (next.kind === 'home') {
+        setSelectedCounty('all');
+      }
     }
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -75,9 +105,9 @@ export default function App() {
     const origin = window.location.origin;
     const absoluteLogoUrl = `${origin}/assets/aistudio/be00bca6-2afe-493f-8f84-c956f0d49533_16fefaa7.png`;
 
-    let title = 'Kenya Postal Codes Finder (All 647 Codes) – Tool & API';
+    let title = 'Kenya Postal Codes – Quick Checkup Tool (All 647 Codes)';
     let description =
-      'Find any Kenyan postal code fast—Nairobi 00100, Mombasa, Kisumu, Nakuru & all 647 offices. Faster than static lists, with one-click copy and free API.';
+      'Instant Kenya postal code checkup tool for all 647 post offices across 47 counties (1 Mombasa to 47 Nairobi). Look up any code, town, or address fast.';
     let canonicalUrl = `${origin}/`;
 
     if (route.kind === 'legal') {
@@ -89,14 +119,27 @@ export default function App() {
       } else {
         title = 'Terms of Use – Kenya Postal Directory';
         description =
-          'Terms of Use governing access to the Kenya Postal Directory lookup tool, free JSON/CSV REST API, and embeddable WordPress widget.';
+          'Terms of Use governing access to the Kenya Postal Directory lookup tool, free public REST API, and embeddable WordPress widget.';
         canonicalUrl = `${origin}/terms`;
+      }
+    } else if (route.kind === 'county') {
+      const summary = getCountiesSummary().find((c) => c.slug === route.countySlug);
+      if (summary) {
+        const range =
+          summary.minCode && summary.maxCode
+            ? summary.minCode === summary.maxCode
+              ? summary.minCode
+              : `${summary.minCode}–${summary.maxCode}`
+            : '00100–90408';
+        title = `County ${summary.number}: ${summary.name} County Postal Codes (${range})`;
+        description = `Find all ${summary.count} official postal codes in ${summary.name} County (County ${summary.number}), Kenya. Headquarters: ${summary.headquarters}. Instant checkup tool & free API.`;
+        canonicalUrl = `${origin}/county/${summary.slug}`;
       }
     } else if (route.kind === 'postal') {
       const entry = findEntryBySlugOrCode(route.slug);
       if (entry) {
-        title = `${entry.location} Postal Code (${entry.code}) – Kenya Posta Directory`;
-        description = `Official Kenya postal code for ${entry.location} (${entry.countyName} County) is ${entry.code}. Instant lookup, nearby post offices, and free JSON/CSV API.`;
+        title = `${entry.location} Postal Code (${entry.code}) – County ${entry.countyNumber} ${entry.countyName}`;
+        description = `Official Kenya postal code for ${entry.location} (County ${entry.countyNumber} · ${entry.countyName} County) is ${entry.code}. Instant lookup, nearby post offices, and free public API.`;
         canonicalUrl = `${origin}/postal-code/${entry.slug}`;
       }
     }
@@ -158,7 +201,38 @@ export default function App() {
         });
       });
     } else {
+      setSelectedCounty('all');
       pushPath('/', { kind: 'home' });
+    }
+  }
+
+  function handleOpenCountyPage(countySlug: string) {
+    if (countySlug === 'all') {
+      setSelectedCounty('all');
+      pushPath('/', { kind: 'home' });
+      return;
+    }
+    setSelectedCounty(countySlug);
+    pushPath(`/county/${countySlug}`, { kind: 'county', countySlug });
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const detailEl =
+          document.getElementById('county-detail') ??
+          document.getElementById('counties-filter') ??
+          document.getElementById('lookup');
+        detailEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  }
+
+  function handleFilterCountyInline(countySlug: string) {
+    setSelectedCounty(countySlug);
+    if (route.kind === 'county') {
+      if (countySlug === 'all') {
+        pushPath('/', { kind: 'home' });
+      } else {
+        pushPath(`/county/${countySlug}`, { kind: 'county', countySlug });
+      }
     }
   }
 
@@ -178,17 +252,6 @@ export default function App() {
     document.getElementById('api-explorer')?.scrollIntoView({ behavior: 'smooth' });
   }
 
-  function handleSelectCountyFromDirectory(countySlug: string) {
-    setSelectedCounty(countySlug);
-    pushPath('/', { kind: 'home' });
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        const el = document.getElementById('counties-filter') ?? document.getElementById('lookup');
-        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    });
-  }
-
   function handleSelectForApi(entry: PostalEntry) {
     setApiSelectedCode(entry.code);
     scrollToApi();
@@ -202,6 +265,7 @@ export default function App() {
       <TopBar
         onTryApiClick={scrollToApi}
         onNavigateHome={() => {
+          setSelectedCounty('all');
           pushPath('/', { kind: 'home' });
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -212,6 +276,7 @@ export default function App() {
           <LegalPages
             mode={route.page}
             onBackHome={() => {
+              setSelectedCounty('all');
               pushPath('/', { kind: 'home' });
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
@@ -223,8 +288,11 @@ export default function App() {
               theme={theme}
               onThemeChange={setTheme}
               activeSlug={activeSlug}
+              activeCountySlug={activeCountySlug}
+              initialQuery={initialSearchQuery}
               selectedCounty={selectedCounty}
-              onSelectCounty={setSelectedCounty}
+              onSelectCounty={handleFilterCountyInline}
+              onOpenCountyPage={handleOpenCountyPage}
               onSelectSlug={handleSelectSlug}
               onSelectForApi={handleSelectForApi}
             />
@@ -235,7 +303,7 @@ export default function App() {
             <AdSlot placement="embed-directory-break" variant="compact" />
             <MigrationGuide
               onSelectSlug={handleSelectSlug}
-              onSelectCounty={handleSelectCountyFromDirectory}
+              onSelectCounty={handleOpenCountyPage}
             />
             <AdSlot placement="footer-multiplex" variant="multiplex" />
           </>
@@ -256,7 +324,7 @@ export default function App() {
                 Kenya Postal Directory
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Open Lookup &amp; Free REST API
+                Quick Checkup Tool · Counties 1–47 (1 Mombasa to 47 Nairobi) · Free API
               </p>
             </div>
           </div>
@@ -266,7 +334,7 @@ export default function App() {
               download
               className="py-2 sm:py-0 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
             >
-              Raw CSV Dataset
+              Download Directory
             </a>
             <a
               href="/api/lookup?limit=all"
@@ -274,7 +342,7 @@ export default function App() {
               rel="noreferrer"
               className="py-2 sm:py-0 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
             >
-              Full JSON Feed
+              Developer Feed
             </a>
             <a
               href="/sitemap.xml"

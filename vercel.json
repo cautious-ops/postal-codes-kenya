@@ -32,6 +32,28 @@
       "destination": "/api/embed-js"
     },
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|Slackbot|Discordbot).*"
+        }
+      ],
+      "destination": "/api/home-page"
+    },
+    {
+      "source": "/county/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|Slackbot|Discordbot).*"
+        }
+      ],
+      "destination": "/api/county-page?slug=:slug"
+    },
+    {
       "source": "/postal-code/:slug",
       "has": [
         {

@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Kenya Postal Codes Finder (All 647 Codes) – Tool &amp; API</title>
+    <title>Kenya Postal Codes – Quick Checkup Tool (All 647 Codes)</title>
     <meta
       name="description"
-      content="Find any Kenyan postal code fast—Nairobi 00100, Mombasa, Kisumu, Nakuru &amp; all 647 offices. Faster than static lists, with one-click copy and free API."
+      content="Instant Kenya postal code checkup tool for all 647 post offices across 47 counties (1 Mombasa to 47 Nairobi). Look up any code, town, or address fast."
     />
     <meta
       name="keywords"
-      content="postal codes in kenya, kenya postal code finder, nairobi postal code 00100, mombasa postal code, kisumu postal code, eldoret postal code, nakuru postal code, kenya zip code, kenya posta codes list, kenya postal api"
+      content="postal codes in kenya, kenya postal code checkup tool, kenya postal codes, nairobi postal code 00100, mombasa postal code, county 1 mombasa, county 47 nairobi, kenya county numbers 1 to 47, county 001 mombasa, county 047 nairobi, kenya zip code, kenya postal api"
     />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <link
@@ -24,20 +24,20 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Kenya Postal Directory" />
-    <meta property="og:title" content="Kenya Postal Codes Finder (All 647 Codes) – Tool &amp; API" />
+    <meta property="og:title" content="Kenya Postal Codes – Quick Checkup Tool (All 647 Codes)" />
     <meta
       property="og:description"
-      content="Find any Kenyan postal code fast—Nairobi 00100, Mombasa, Kisumu, Nakuru &amp; all 647 offices. Faster than static lists, with one-click copy and free API."
+      content="Instant Kenya postal code checkup tool for all 647 post offices across 47 counties (1 Mombasa to 47 Nairobi). Look up any code, town, or address fast."
     />
     <meta
       property="og:image"
       content="/assets/aistudio/be00bca6-2afe-493f-8f84-c956f0d49533_16fefaa7.png"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Kenya Postal Codes Finder (All 647 Codes) – Tool &amp; API" />
+    <meta name="twitter:title" content="Kenya Postal Codes – Quick Checkup Tool (All 647 Codes)" />
     <meta
       name="twitter:description"
-      content="Instant Kenya postal code lookup for all 647 official post offices across 47 Kenyan counties plus letter address builder, embed widgets, and free JSON/CSV API."
+      content="Instant Kenya postal code checkup tool for all 647 offices across 47 counties (1 Mombasa to 47 Nairobi), letter address builder, and free REST API."
     />
     <meta
       name="twitter:image"
@@ -53,9 +53,20 @@
       [
         {
           "@context": "https://schema.org",
-          "@type": "WebApplication",
+          "@type": "WebSite",
           "name": "Kenya Postal Directory",
-          "description": "Interactive lookup tool for all 647 official Kenyan postal codes (00100–90408) across all 47 Kenyan counties with a free public JSON and CSV API.",
+          "url": "/",
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "/?q={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "WebApplication",
+          "name": "Kenya Postal Codes Checkup Tool",
+          "description": "Quick interactive lookup tool for all 647 official Kenyan postal codes (00100–90408) across all 47 Kenyan counties (1 Mombasa to 47 Nairobi) with letter formatter and free public REST API.",
           "applicationCategory": "UtilityApplication",
           "operatingSystem": "All",
           "offers": {
@@ -67,8 +78,8 @@
         {
           "@context": "https://schema.org",
           "@type": "Dataset",
-          "name": "Kenya Official 647 Postal Codes Dataset",
-          "description": "Complete structured directory of all 647 Kenyan postal offices and 5-digit postal codes mapped across all 47 Counties of Kenya.",
+          "name": "Kenya Official 647 Postal Codes & 47 Counties Dataset",
+          "description": "Complete structured directory of all 647 Kenyan postal offices and 5-digit postal codes mapped across all 47 Counties of Kenya (1 Mombasa to 47 Nairobi).",
           "license": "https://creativecommons.org/publicdomain/zero/1.0/",
           "spatialCoverage": {
             "@type": "Place",
@@ -93,10 +104,10 @@
           "mainEntity": [
             {
               "@type": "Question",
-              "name": "What is the postal code for Nairobi, Kenya?",
+              "name": "What is the postal code for Nairobi, Kenya (County 47)?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "The main postal code for Nairobi GPO is 00100. Other Nairobi County offices include City Square (00200), Westlands (00800), Karen (00502), Eastleigh (00610), Embakasi (00501), and Yaya Towers (00508)."
+                "text": "The main postal code for Nairobi GPO is 00100 in Nairobi County (County Number 47, also written 047). Other Nairobi offices include City Square (00200), Westlands (00800), Karen (00502), Eastleigh (00610), Embakasi (00501), and Yaya Towers (00508)."
               }
             },
             {
@@ -104,15 +115,15 @@
               "name": "What is Kenya's ZIP code?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Kenya uses 5-digit postal codes rather than US ZIP codes. On international websites asking for a Kenya ZIP code, enter your local 5-digit Kenyan postal code such as 00100 for Nairobi GPO, 80118 for Nyali (Mombasa County), 20100 for Nakuru, or 30100 for Eldoret GPO. Do not enter +254, which is the telephone calling code."
+                "text": "Kenya uses 5-digit postal codes rather than US ZIP codes. On international websites asking for a Kenya ZIP code, enter your local 5-digit Kenyan postal code such as 00100 for Nairobi GPO (County 47), 80118 for Nyali (Mombasa County 1), 20100 for Nakuru (County 32), or 30100 for Eldoret GPO (Uasin Gishu County 27). Do not enter +254, which is the telephone calling code."
               }
             },
             {
               "@type": "Question",
-              "name": "What is the postal code for Mombasa, Kenya?",
+              "name": "What is the postal code for Mombasa, Kenya (County 1)?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Post offices in Mombasa County use 801xx postal codes, including Bamburi (80101), Changamwe (80102), Docks (80104), Likoni (80110), Makupa (80112), and Nyali (80118)."
+                "text": "Post offices in Mombasa County (County Number 1, also written 001) use 801xx postal codes, including Bamburi (80101), Changamwe (80102), Docks (80104), Likoni (80110), Makupa (80112), and Nyali (80118)."
               }
             },
             {
@@ -125,18 +136,10 @@
             },
             {
               "@type": "Question",
-              "name": "How many digits is a Kenyan postal code?",
+              "name": "What are Kenya's county numbers from 1 to 47?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Every Kenyan postal code uses a 5-digit number from 00100 to 90408 assigned to a specific post office across Kenya's 47 counties."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How are postal codes organized across Kenya's 47 counties?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Each of Kenya's 47 counties has dedicated 5-digit postal codes for its post offices—for example Nairobi County (00100–00800), Kiambu County (00216–01030), Mombasa County (80101–80118), Nakuru County (20100–20157), Uasin Gishu County (30100–30214), and Kisumu County (40101–40141)."
+                "text": "Kenya's 47 counties are numbered from 1 Mombasa to 47 Nairobi (also written 001 to 047, including 1 Mombasa, 22 Kiambu, 32 Nakuru, 34 Kajiado, 42 Kisumu, and 47 Nairobi). You can search any county number from 1 to 47 directly in the checkup tool to see its postal codes."
               }
             }
           ]
@@ -162,6 +165,20 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:760px;margin:24px auto;padding:20px;font-family:system-ui,sans-serif">
+        <h1>Kenya Postal Codes – Quick Checkup Tool (All 647 Codes)</h1>
+        <p>Search all 647 Kenyan postal codes (00100–90408) across all 47 counties from 1 Mombasa to 47 Nairobi.</p>
+        <ul>
+          <li><a href="/county/nairobi">47. Nairobi County Postal Codes (00100–00800)</a></li>
+          <li><a href="/county/mombasa">1. Mombasa County Postal Codes (80101–80118)</a></li>
+          <li><a href="/county/kiambu">22. Kiambu County Postal Codes</a></li>
+          <li><a href="/county/nakuru">32. Nakuru County Postal Codes (20100–20157)</a></li>
+          <li><a href="/county/kisumu">42. Kisumu County Postal Codes</a></li>
+          <li><a href="/postal-code/00100-nairobi-gpo">Nairobi GPO – 00100</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

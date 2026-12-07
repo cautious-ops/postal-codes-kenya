@@ -52,12 +52,12 @@ const FAQS = [
     a: 'Place the recipient name on line 1, the box and 5-digit code on line 2 (e.g., P.O. Box 12345 – 00100), and the post office town plus Kenya on line 3 (Nairobi GPO, Kenya).',
   },
   {
-    q: 'How are postal codes organized across Kenya’s 47 counties?',
-    a: 'Every official postal code in Kenya uses 5 digits from 00100 to 90408 mapped to post offices across all 47 counties—such as Nairobi (00100–00800), Nakuru (20100–20157), Kajiado (00205–01103), and Mombasa (80101–80118).',
+    q: 'How are postal codes and county numbers (1–47) organized in Kenya?',
+    a: 'Every official postal code in Kenya uses 5 digits from 00100 to 90408 across all 47 counties numbered 1 Mombasa to 47 Nairobi—for example County 47 Nairobi (00100–00800), County 32 Nakuru (20100–20157), County 34 Kajiado (00205–01103), and County 1 Mombasa (80101–80118).',
   },
   {
     q: 'How do I embed this postal code lookup on WordPress?',
-    a: 'Use the Embed Generator above, pick your format and style, copy the snippet, and paste it into a Custom HTML block or page template. It connects directly to the free public API.',
+    a: 'Use the Embed Generator above, pick your format and style, copy the snippet, and paste it into a Custom HTML block or page template. It connects directly to the live lookup directory.',
   },
 ];
 
@@ -71,6 +71,7 @@ export function MigrationGuide({ onSelectSlug, onSelectCounty }: MigrationGuideP
     return allCounties.filter(
       (c) =>
         c.name.toLowerCase().includes(q) ||
+        String(c.number) === q ||
         c.code.includes(q) ||
         c.headquarters.toLowerCase().includes(q) ||
         c.sampleOffices.toLowerCase().includes(q) ||
@@ -125,7 +126,7 @@ export function MigrationGuide({ onSelectSlug, onSelectCounty }: MigrationGuideP
               How Kenya Postal Codes &amp; ZIP Codes Work
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Kenya uses a structured 5-digit postal code system from <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">00100</span> to <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">90408</span> covering post offices across all 47 counties. For example, Nairobi County uses <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">00100–00800</span>, Nakuru County uses <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">20100–20157</span>, and Mombasa County uses <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">80101–80118</span>. Whenever an online form asks for a <strong className="text-slate-900 dark:text-slate-100">Kenya ZIP code</strong>, enter your local post office&apos;s 5-digit code rather than +254.
+              Kenya uses a structured 5-digit postal code system from <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">00100</span> to <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">90408</span> across all 47 counties numbered <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">1</span> Mombasa to <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">47</span> Nairobi. Search any town, 5-digit code, or county number above instead of browsing long static lists. Whenever an online form asks for a <strong className="text-slate-900 dark:text-slate-100">Kenya ZIP code</strong>, enter your local 5-digit postal code rather than +254.
             </p>
           </div>
 
@@ -147,11 +148,11 @@ Nairobi GPO, Kenya`}
           </div>
         </div>
 
-        <div>
+        <div id="counties" className="scroll-mt-6 md:scroll-mt-24">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div className="max-w-2xl">
               <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-                001 Mombasa to 047 Nairobi
+                Counties 1 Mombasa to 47 Nairobi
               </p>
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
                 Kenya’s 47 Counties Postal Directory
@@ -167,7 +168,7 @@ Nairobi GPO, Kenya`}
                 type="text"
                 value={countySearch}
                 onChange={(e) => setCountySearch(e.target.value)}
-                placeholder="Filter 47 counties or town..."
+                placeholder="Filter county # (1–47), name, town..."
                 aria-label="Filter Kenyan counties directory"
                 className="w-full h-11 pl-9 pr-3 bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700 rounded-xl text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-[#F38020] focus:outline-none"
               />
@@ -178,7 +179,7 @@ Nairobi GPO, Kenya`}
             <table className="w-full min-w-[640px] text-left border-collapse">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-[#111827]">
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  <th className="py-3 px-4 whitespace-nowrap">Code</th>
+                  <th className="py-3 px-4 whitespace-nowrap">County No.</th>
                   <th className="py-3 px-4 whitespace-nowrap">County</th>
                   <th className="py-3 px-4">Sample Post Offices</th>
                   <th className="py-3 px-4 text-right whitespace-nowrap">Postal Range</th>
@@ -192,20 +193,32 @@ Nairobi GPO, Kenya`}
                     className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                   >
                     <td className="py-2.5 px-4 font-mono font-semibold text-[#EA580C] dark:text-[#FB923C] whitespace-nowrap">
-                      {county.code}
+                      <a
+                        href={`/county/${county.slug}`}
+                        onClick={(e) => {
+                          if (onSelectCounty) {
+                            e.preventDefault();
+                            onSelectCounty(county.slug);
+                          }
+                        }}
+                        className="hover:underline"
+                      >
+                        {county.number}
+                      </a>
                     </td>
                     <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                      {onSelectCounty ? (
-                        <button
-                          type="button"
-                          onClick={() => onSelectCounty(county.slug)}
-                          className="text-left hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:underline cursor-pointer"
-                        >
-                          {county.name} County
-                        </button>
-                      ) : (
-                        <span>{county.name} County</span>
-                      )}
+                      <a
+                        href={`/county/${county.slug}`}
+                        onClick={(e) => {
+                          if (onSelectCounty) {
+                            e.preventDefault();
+                            onSelectCounty(county.slug);
+                          }
+                        }}
+                        className="hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:underline"
+                      >
+                        {county.name} County
+                      </a>
                     </td>
                     <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
                       {county.sampleOffices || county.aliases}

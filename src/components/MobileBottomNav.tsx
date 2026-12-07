@@ -8,7 +8,7 @@ const SECTION_TAB_MAP: Array<{ id: string; tab: MobileTab }> = [
   { id: 'letter-address', tab: 'address' },
   { id: 'api-explorer', tab: 'api' },
   { id: 'embed-widget', tab: 'embed' },
-  { id: 'migration', tab: 'directory' },
+  { id: 'counties', tab: 'directory' },
 ];
 
 export function MobileBottomNav() {
@@ -103,7 +103,7 @@ export function MobileBottomNav() {
 
         <button
           type="button"
-          onClick={() => navigate('directory', 'migration')}
+          onClick={() => navigate('directory', 'counties')}
           className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-0.5 transition-colors cursor-pointer ${
             activeTab === 'directory'
               ? 'text-[#EA580C] dark:text-[#FB923C]'

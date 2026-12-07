@@ -80,7 +80,7 @@ export function LegalPages({ mode, onBackHome, onSwitchMode }: LegalPagesProps) 
                   1. Overview &amp; Zero-Account Access
                 </h2>
                 <p>
-                  Kenya Postal Directory (<span className="font-mono text-xs">{origin}</span>) provides a free Kenyan postal code lookup tool, regional directory, embeddable HTML widget, and public REST API. You do not need to create an account, sign in, or submit personal details such as your name, email address, or phone number to search Kenyan postal codes or call our API endpoints.
+                  Kenya Postal Directory (<span className="font-mono text-xs">{origin}</span>) provides a free Kenyan postal code lookup tool, 47-county directory, embeddable HTML widget, and public REST API. You do not need to create an account, sign in, or submit personal details such as your name, email address, or phone number to search Kenyan postal codes or call our API endpoints.
                 </p>
               </section>
 
@@ -128,7 +128,7 @@ export function LegalPages({ mode, onBackHome, onSwitchMode }: LegalPagesProps) 
                   4. Public API &amp; Embed Logs
                 </h2>
                 <p>
-                  When external websites or applications call our public JSON/CSV API endpoints or load the embeddable WordPress checker widget, standard technical request metadata (such as HTTP route, timestamp, and user-agent) may be processed temporarily by hosting infrastructure for security, caching, and uptime reliability. We do not sell, rent, or build personal profiles from API traffic.
+                  When external websites or applications call our public REST API endpoints or load the embeddable WordPress checker widget, standard technical request metadata (such as HTTP route, timestamp, and user-agent) may be processed temporarily by hosting infrastructure for security, caching, and uptime reliability. We do not sell, rent, or build personal profiles from API traffic.
                 </p>
               </section>
 
@@ -148,7 +148,7 @@ export function LegalPages({ mode, onBackHome, onSwitchMode }: LegalPagesProps) 
                   1. Acceptance of Terms
                 </h2>
                 <p>
-                  By accessing or using Kenya Postal Directory (<span className="font-mono text-xs">{origin}</span>), including the interactive search tool, town directory pages, WordPress/HTML embed widget, CSV export, and public REST API endpoints, you agree to be bound by these Terms of Use.
+                  By accessing or using Kenya Postal Directory (<span className="font-mono text-xs">{origin}</span>), including the interactive search tool, town directory pages, WordPress/HTML embed widget, directory export, and public REST API endpoints, you agree to be bound by these Terms of Use.
                 </p>
               </section>
 
@@ -166,7 +166,7 @@ export function LegalPages({ mode, onBackHome, onSwitchMode }: LegalPagesProps) 
                   3. Free Public API &amp; Embed License
                 </h2>
                 <p>
-                  You are granted a free, non-exclusive license to query the public REST API endpoints, download the CSV dataset, and embed the generated postal code checker HTML on personal, educational, WordPress, or commercial websites. When using the API in production applications, please cache responses reasonably where possible and avoid abusive automated load.
+                  You are granted a free, non-exclusive license to query the public REST API endpoints, download the directory dataset, and embed the generated postal code checker HTML on personal, educational, WordPress, or commercial websites. When using the API in production applications, please cache responses reasonably where possible and avoid abusive automated load.
                 </p>
               </section>
 

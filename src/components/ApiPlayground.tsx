@@ -21,7 +21,7 @@ const API_PRESETS = [
   { label: 'Find Nairobi', key: 'lookup' as const, q: 'Nairobi', county: 'all', limit: '5' },
   { label: 'Code 00100', key: 'exact' as const, code: '00100' },
   { label: 'Mombasa County', key: 'lookup' as const, q: '', county: 'mombasa', limit: '10' },
-  { label: 'All 647 JSON', key: 'lookup' as const, q: '', county: 'all', limit: 'all' },
+  { label: 'All 647 Offices', key: 'lookup' as const, q: '', county: 'all', limit: 'all' },
 ];
 
 const SORTED_COUNTIES = [...KENYA_COUNTIES].sort((a, b) => a.name.localeCompare(b.name));
@@ -52,9 +52,9 @@ const ENDPOINT_DOCS: ReadonlyArray<{
   },
   {
     key: 'csv',
-    label: 'CSV Export',
+    label: 'Spreadsheet Export',
     path: '/api/postal-codes?format=csv',
-    summary: 'Download or stream CSV rows',
+    summary: 'Download or stream table rows',
   },
   {
     key: 'health',
@@ -160,7 +160,7 @@ function resolveLocally(
     return {
       status: 400,
       body: JSON.stringify(
-        { error: 'Invalid county parameter. Expected a Kenyan county name, slug (e.g. mombasa), or code (001-047).' },
+        { error: 'Invalid county parameter. Expected a Kenyan county name, slug (e.g. mombasa), or number (1-47).' },
         null,
         2
       ),
@@ -485,7 +485,7 @@ export function ApiPlayground({ externalCodeQuery }: ApiPlaygroundProps) {
                         htmlFor="api-county"
                         className="block text-xs text-slate-600 dark:text-slate-400 mb-1"
                       >
-                        county (slug, 001–047, or all)
+                        county (slug, 1–47, or all)
                       </label>
                       <select
                         id="api-county"
@@ -496,7 +496,7 @@ export function ApiPlayground({ externalCodeQuery }: ApiPlaygroundProps) {
                         <option value="all">all (47 counties)</option>
                         {SORTED_COUNTIES.map((county) => (
                           <option key={county.slug} value={county.slug}>
-                            {county.code} · {county.name} County
+                            {county.number}. {county.name} County
                           </option>
                         ))}
                       </select>
@@ -542,7 +542,7 @@ export function ApiPlayground({ externalCodeQuery }: ApiPlaygroundProps) {
 
               {endpointKey === 'counties' && (
                 <p className="text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 rounded-lg p-3">
-                  Returns all 47 Kenyan counties (codes 001–047) with office counts, min/max postal codes, and sample offices. No parameters required.
+                  Returns all 47 Kenyan counties (numbers 1–47) with office counts, min/max postal codes, and sample offices. No parameters required.
                 </p>
               )}
 
